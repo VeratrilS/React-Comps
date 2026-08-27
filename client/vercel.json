@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://react-comps-vbwe.vercel.app/api/:path*"
+    }
+  ]
+}
