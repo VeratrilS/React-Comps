@@ -1,20 +1,8 @@
 import User from "../models/user.model.js"
 import { askAI } from "../utils/openRouter.js"
 // for npm publish
-import fs from "fs";
-import path from "path";
-import { execSync } from "child_process";
+import { isPublishable, isValidComponentName, publishToLibrary } from "../utils/libraryPublisher.js";
 import Component from "../models/components.model.js";
-
-// Component names become folder/file names and an export in the npm package,
-// so they must be PascalCase identifiers (also blocks path traversal like "../x")
-const isValidComponentName = (name) =>
-  typeof name === "string" && /^[A-Z][A-Za-z0-9]{0,49}$/.test(name);
-
-// The code must export the component under that exact name, or the library build breaks
-const exportsComponent = (name, code) =>
-  typeof code === "string" &&
-  new RegExp(`export\\s+(const|function)\\s+${name}\\b`).test(code);
 
 
 export const generateComponent = async (req,res)=>{
@@ -303,98 +291,17 @@ export const publishComponent = async (req, res) => {
       });
     }
 
-    if (!isValidComponentName(component.name) || !exportsComponent(component.name, component.code)) {
+    if (!isPublishable(component)) {
       return res.status(400).json({
         message: "This component has an invalid name or doesn't export itself, so it can't be published"
       });
     }
 
-    const libPath = path.join(process.cwd(), "../sai-ui-comps");
-
-    const componentDir = path.join(
-      libPath,
-      "src/components",
-      component.name
-    );
-
-    const componentFile = path.join(
-      componentDir,
-      `${component.name}.jsx`
-    );
-
-    const indexFile = path.join(libPath, "src/index.js");
-
     let npmPublished = false;
-    const componentDirExisted = fs.existsSync(componentDir);
-    const originalIndex = fs.existsSync(indexFile) ? fs.readFileSync(indexFile, "utf8") : null;
 
     // Wrap local files and build/publish in a try-catch so failure doesn't prevent DB update
     try {
-      // create component folder
-      if (!componentDirExisted) {
-        fs.mkdirSync(componentDir, { recursive: true });
-      }
-
-      // write component code
-      fs.writeFileSync(componentFile, component.code);
-
-      // read index file if exists
-      if (fs.existsSync(indexFile)) {
-        let indexContent = fs.readFileSync(indexFile, "utf8");
-        const exportLine =
-          `export { ${component.name} } from "./components/${component.name}/${component.name}.jsx";`;
-
-        // prevent duplicate export
-        if (!indexContent.includes(exportLine)) {
-          fs.appendFileSync(indexFile, `\n${exportLine}\n`);
-        }
-      } else {
-        // create indexFile if it doesn't exist
-        fs.writeFileSync(indexFile, `export { ${component.name} } from "./components/${component.name}/${component.name}.jsx";\n`);
-      }
-
-      // -----------------------------
-      // CLEAN OLD BUILD
-      // -----------------------------
-      console.log("Cleaning old build...");
-      const distPath = path.join(libPath, "dist");
-      if (fs.existsSync(distPath)) {
-        fs.rmSync(distPath, { recursive: true, force: true });
-      }
-
-      // -----------------------------
-      // BUILD LIBRARY
-      // -----------------------------
-      console.log("Building library...");
-      try {
-        execSync("npm run build", {
-          cwd: libPath,
-          stdio: "inherit"
-        });
-      } catch (buildError) {
-        // roll back so one bad component can't break every future build
-        if (!componentDirExisted) fs.rmSync(componentDir, { recursive: true, force: true });
-        if (originalIndex !== null) fs.writeFileSync(indexFile, originalIndex);
-        throw buildError;
-      }
-
-      // -----------------------------
-      // UPDATE VERSION
-      // -----------------------------
-      console.log("Updating version...");
-      execSync("npm version patch --no-git-tag-version", {
-        cwd: libPath,
-        stdio: "inherit"
-      });
-
-      // -----------------------------
-      // PUBLISH TO NPM
-      // -----------------------------
-      console.log("Publishing to npm...");
-      execSync("npm publish --access public", {
-        cwd: libPath,
-        stdio: "inherit"
-      });
+      publishToLibrary([component]);
       npmPublished = true;
     } catch (npmError) {
       console.warn("NPM build/publish or local file write failed (expected on Vercel):", npmError.message);

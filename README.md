@@ -5,7 +5,7 @@ React-Comps is a full-stack React UI component platform that combines a modern c
 ## Project Structure
 
 - `client/` — React + Vite frontend
-- `lib/` — publishable React component library package
+- `sai-ui-comps/` — publishable React component library (kept locally, published to npm)
 - `server/` — Node.js/Express backend API
 
 ## Features
@@ -27,7 +27,7 @@ npm run dev
 
 ### 2) Library
 ```bash
-cd lib
+cd sai-ui-comps
 npm install
 npm run build
 ```
@@ -41,11 +41,52 @@ npm run dev
 
 ## Package Name
 
-- NPM package: `sai-ui-comps`
+- NPM package: [`sai-ui-comps`](https://www.npmjs.com/package/sai-ui-comps)
+
+## Using the Component Library
+
+Install it in any React 18+ project (Vite, Next.js, CRA…):
+
+```bash
+npm install sai-ui-comps
+```
+
+Import the components you need. They use inline styles, so there is no CSS to import:
+
+```jsx
+import { Navbar, AnimatedCard, OnePieceCrewGenerator } from "sai-ui-comps";
+
+export default function App() {
+  return (
+    <div>
+      <Navbar
+        logo="MyApp"
+        links={["Home", "Features", "Pricing"]}
+        accent="#6366f1"
+        onLinkClick={(link) => console.log(link)}
+      />
+
+      <AnimatedCard title="Fast" description="Hover me" accent="#059669" />
+
+      <OnePieceCrewGenerator initialCaptain="Monkey D. Luffy" />
+    </div>
+  );
+}
+```
+
+Every prop has a default, so `<AnimatedCard />` alone also renders a complete component.
+
+| Component | Props |
+|-----------|-------|
+| `Navbar` | `logo`, `links`, `accent`, `bg`, `onLinkClick` |
+| `AnimatedCard` | `title`, `description`, `accent`, `bg`, `width`, `height`, `onHover` |
+| `OnePieceCrewGenerator` | `initialCaptain`, `bg`, `accent` |
+
+New components are added when an admin publishes them (see [Publishing to npm locally](#publishing-to-npm-locally)). To update: `npm install sai-ui-comps@latest`.
 
 ## Local Library Note
 
-The library package in the `lib/` folder is intended for local development and packaging workflows. It is not required to be pushed as part of the main app repository, and its build artifacts are ignored by Git.
+The library package in the `sai-ui-comps/` folder is included in this repo as a reference copy of the published source (components, `index.js`, build config). Publishing happens locally (`cd server && npm run sync-lib`), and its build output (`dist/`) and `node_modules/` are ignored by Git.
 
 ## Owner
 
@@ -130,6 +171,16 @@ The admin "publish to npm" flow runs `npm publish` from the server. Vercel funct
 Only components with a PascalCase name whose code exports that exact name (`export const Name = ...`) can be published; if the library build fails, the component is rolled back so one bad component can't break future builds.
 
 ### Publishing to npm locally
+
+Easiest way: mark components **public** on the website (users can share theirs, admins can click "Publish to npm"), then sync them from your laptop in one release:
+
+```bash
+cd server && npm run sync-lib  # publishes every public component that isn't on npm yet
+```
+
+`sync-lib` reads the shared MongoDB, adds each pending public component to `sai-ui-comps/src/components/<Name>/`, builds, bumps the version, runs `npm publish` (approve the npm 2FA prompt), and marks them "on npm". Invalid components are skipped. Both this script and the admin button use the same code (`server/utils/libraryPublisher.js`).
+
+Manual way:
 
 ```bash
 npm login                      # once, as the owner of sai-ui-comps

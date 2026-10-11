@@ -1,0 +1,22 @@
+{
+  "name": "sai-ui-comps",
+  "version": "1.0.5",
+  "description": "React Component Library",
+  "author": "sairaghava1318@gmail.com",
+  "license": "ISC",
+  "main": "dist/index.js",
+  "module": "dist/index.mjs",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/index.js --format cjs,esm --external react,react-dom --loader .jsx=jsx"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3"
+  }
+}
