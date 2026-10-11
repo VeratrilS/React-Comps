@@ -189,19 +189,22 @@ export const saveComponent = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
+    // Anyone can share a component publicly; admins default to public
+    const makePublic = visibility === "public" || (user.role === "admin" && !visibility);
+
     // Duplicate check
-    // 🔴 Admin —
-    if (user.role === "admin") {
+    // 🔴 Public names must be unique (they become exports of the npm package)
+    if (makePublic) {
       const existing = await Component.findOne({ name, visibility: "public" });
 
       if (existing) {
         return res.status(400).json({
-          message: "Admin cannot create duplicate public component name",
+          message: "A public component with this name already exists",
         });
       }
     }
 
-    // 🟢 Normal user — 
+    // 🟢 Normal user —
     if (user.role !== "admin") {
       const existing = await Component.findOne({
         name,
@@ -220,14 +223,54 @@ export const saveComponent = async (req, res) => {
       code,
       props,
       owner: req.userId,
-      // only admins can create public components; users must stay private
-      visibility: user.role === "admin" ? (visibility || "public") : "private",
+      visibility: makePublic ? "public" : "private",
     });
 
     res.json(component);
 
   } catch (err) {
     res.status(500).json({ message: err.message });
+  }
+};
+
+// Owner switches their component between public (shared library) and private
+export const setComponentVisibility = async (req, res) => {
+  try {
+    const { componentId, visibility } = req.body;
+
+    if (!["public", "private"].includes(visibility)) {
+      return res.status(400).json({ message: "Visibility must be public or private" });
+    }
+
+    const component = await Component.findById(componentId);
+
+    if (!component) {
+      return res.status(404).json({ message: "Component not found" });
+    }
+
+    if (component.owner.toString() !== req.userId.toString()) {
+      return res.status(403).json({ message: "You can only change your own components" });
+    }
+
+    if (visibility === "private" && component.npmPackage) {
+      return res.status(400).json({ message: "This component is already published to npm, so it can't be made private" });
+    }
+
+    if (visibility === "public") {
+      const existing = await Component.findOne({ name: component.name, visibility: "public", _id: { $ne: component._id } });
+      if (existing) {
+        return res.status(400).json({ message: "A public component with this name already exists" });
+      }
+    }
+
+    component.visibility = visibility;
+    await component.save();
+
+    res.json(component);
+
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ message: "Failed to update visibility" });
   }
 };
 
@@ -253,9 +296,10 @@ export const publishComponent = async (req, res) => {
       });
     }
 
-    if (component.owner.toString() !== req.userId.toString()) {
+    // admins can publish their own components, or any component a user shared publicly
+    if (component.visibility !== "public" && component.owner.toString() !== req.userId.toString()) {
       return res.status(403).json({
-        message: "You can only publish your own components"
+        message: "You can only publish your own or public components"
       });
     }
 

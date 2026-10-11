@@ -1,6 +1,6 @@
 import express from "express";
 import isAuth from "../middlewares/isAuth.js";
-import { generateComponent, getAllComponents, publishComponent, saveComponent } from "../controllers/component.controller.js";
+import { generateComponent, getAllComponents, publishComponent, saveComponent, setComponentVisibility } from "../controllers/component.controller.js";
 
 
 const componentRouter = express.Router();
@@ -13,6 +13,9 @@ componentRouter.post("/save", isAuth, saveComponent);
 
 // publish component (admin only check controller में already है)
 componentRouter.post("/publish", isAuth, publishComponent);
+
+// owner makes their component public (shared library) or private
+componentRouter.post("/visibility", isAuth, setComponentVisibility);
 
 componentRouter.get("/all-components" , isAuth , getAllComponents)
 

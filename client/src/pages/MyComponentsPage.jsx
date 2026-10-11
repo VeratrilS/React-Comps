@@ -4,11 +4,14 @@ import {
   TbCode, TbEye, TbBox, TbCopy, TbCheck,
   TbPackage, TbBrandNpm, TbChevronRight, TbSearch,
   TbLayoutSidebarLeftExpand, TbX, TbMenu2,
-  TbComponents
+  TbComponents, TbWorld, TbLock
 } from "react-icons/tb";
 import { HiSparkles } from "react-icons/hi2";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import { ServerUrl } from "../App";
+import { setAllComponents } from "../redux/userSlice";
 import LiveComponentPreview from "../components/LiveComponentPreview";
 
 // ── Copy button ──
@@ -77,7 +80,9 @@ function GuidePanel() {
 }
 
 // ── Detail panel ──
-function DetailPanel({ component, onBack }) {
+function DetailPanel({ component, onBack, onToggleVisibility, updating }) {
+  const isPublic = component.visibility === "public";
+  const onNpm = !!component.npmPackage;
   const [activeTab, setActiveTab] = useState("preview");
 
   const usageCode = `import ${component.name} from "./${component.name}";
@@ -120,6 +125,29 @@ export default function App() {
                 ? `Props: ${component.props.join(", ")}`
                 : "No props"}
             </p>
+
+            {/* Visibility: private (only me) or public (shared library) */}
+            <div className="flex items-center gap-2 mt-2 flex-wrap">
+              <span
+                className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                style={isPublic
+                  ? { background: "rgba(59,232,255,0.08)", color: "#3be8ff", border: "1px solid rgba(59,232,255,0.2)" }
+                  : { background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.1)" }}
+              >
+                {isPublic ? <TbWorld size={10} /> : <TbLock size={10} />}
+                {onNpm ? "public · on npm" : isPublic ? "public" : "private"}
+              </span>
+              {!onNpm && (
+                <button
+                  onClick={() => onToggleVisibility(component)}
+                  disabled={updating}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  style={{ background: "rgba(59,232,255,0.06)", borderColor: "rgba(59,232,255,0.25)", color: "#3be8ff" }}
+                >
+                  {updating ? "Updating..." : isPublic ? "Make private" : "Make public"}
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -258,7 +286,10 @@ function SidebarContent({ components, selected, onSelect, search, setSearch }) {
                 color: selected?._id === c._id ? "#3be8ff" : "rgba(255,255,255,0.5)",
               }}
             >
-              <span className="truncate font-medium text-xs">{c.name}</span>
+              <span className="truncate font-medium text-xs flex items-center gap-1.5">
+                {c.visibility === "public" && <TbWorld size={11} className="shrink-0 text-[#3be8ff]/60" />}
+                {c.name}
+              </span>
               {selected?._id === c._id && (
                 <TbChevronRight size={13} className="shrink-0 ml-1" />
               )}
@@ -274,8 +305,30 @@ function SidebarContent({ components, selected, onSelect, search, setSearch }) {
 export default function MyComponentsPage() {
   const { allcomponents, userData } = useSelector((s) => s.user);
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const [selected, setSelected] = useState(null);
+  const [updating, setUpdating] = useState(false);
+
+  // Share in / remove from the public library
+  const handleToggleVisibility = async (component) => {
+    const visibility = component.visibility === "public" ? "private" : "public";
+    setUpdating(true);
+    try {
+      const { data } = await axios.post(
+        `${ServerUrl}/api/component/visibility`,
+        { componentId: component._id, visibility },
+        { withCredentials: true }
+      );
+      const updated = { ...component, visibility: data.visibility };
+      dispatch(setAllComponents((allcomponents || []).map((c) => (c._id === updated._id ? updated : c))));
+      setSelected(updated);
+    } catch (err) {
+      alert(err.response?.data?.message || "Could not update visibility");
+    } finally {
+      setUpdating(false);
+    }
+  };
   const [search, setSearch] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -295,8 +348,7 @@ export default function MyComponentsPage() {
   }, [drawerOpen]);
 
   const myComponents = (allcomponents || []) // this is only the change lets later refactor this into simple components with this prop change!
-    .filter((c) => c.visibility === "private")
-    .filter((c) => c.owner?._id === userData?._id)
+    .filter((c) => c.owner?._id === userData?._id) // my private and public components
     .filter((c) => c.name?.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => a.name?.localeCompare(b.name));
 
@@ -412,7 +464,12 @@ export default function MyComponentsPage() {
         {/* ── MAIN CONTENT ── */}
         <main className="flex-1 overflow-hidden bg-[#030b0d] min-w-0">
           {selected ? (
-            <DetailPanel component={selected} onBack={() => setSelected(null)} />
+            <DetailPanel
+              component={selected}
+              onBack={() => setSelected(null)}
+              onToggleVisibility={handleToggleVisibility}
+              updating={updating}
+            />
           ) : (
             <GuidePanel />
           )}

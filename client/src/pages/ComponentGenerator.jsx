@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "motion/react";
 import {
   FiZap, FiSave, FiEye, FiCode, FiUploadCloud, FiArrowRight,
   FiLoader, FiPackage, FiAlertCircle, FiCheckCircle, FiCpu,
-  FiLayers, FiArrowLeft, FiRefreshCw, FiPlus,
+  FiLayers, FiArrowLeft, FiRefreshCw, FiPlus, FiGlobe,
 } from "react-icons/fi";
 import { ServerUrl } from "../App";
 import { useDispatch, useSelector } from "react-redux";
@@ -43,6 +43,7 @@ export default function ComponentGenerator() {
   const [toast, setToast]                     = useState(null);
   const [savedComponentId, setSavedComponentId] = useState(null);
   const [isPublished, setIsPublished]         = useState(false);
+  const [sharePublic, setSharePublic]         = useState(false); // user chooses to share in the public library
 
   const { userData, authLoaded } = useSelector((state) => state.user); // from userSlice redux
   const userRole     = userData?.role;
@@ -112,11 +113,19 @@ export default function ComponentGenerator() {
     try {
       const res = await axios.post(
         ServerUrl + `/api/component/save`,
-        { name: generated.name, code: generated.code, props: generated.props },
+        {
+          name: generated.name, code: generated.code, props: generated.props,
+          ...(userRole === "user" && { visibility: sharePublic ? "public" : "private" }),
+        },
         { withCredentials: true }
       );
       setSavedComponentId(res.data._id);
-      showToast("Component saved successfully!", "success");
+      showToast(
+        res.data.visibility === "public" && userRole === "user"
+          ? "Saved and shared in the public library!"
+          : "Component saved successfully!",
+        "success"
+      );
     } catch (err) {
       showToast(err.response?.data?.message || "Save failed", "error");
     } finally {
@@ -416,6 +425,29 @@ export default function ComponentGenerator() {
                 {/* USER FLOW */}
                 {userRole === "user" && (
                   <>
+                    {/* Visibility: private (only me) or public (everyone) */}
+                    <div
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium select-none"
+                      style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", opacity: savedComponentId ? 0.5 : 1 }}
+                    >
+                      {[
+                        { value: false, label: "Private" },
+                        { value: true, label: "Public" },
+                      ].map(({ value, label }) => (
+                        <label key={label} className="flex items-center gap-1.5" style={{ cursor: savedComponentId ? "not-allowed" : "pointer", color: sharePublic === value ? "#3be8ff" : "rgba(255,255,255,0.6)" }}>
+                          <input
+                            type="radio"
+                            name="visibility"
+                            checked={sharePublic === value}
+                            disabled={!!savedComponentId}
+                            onChange={() => setSharePublic(value)}
+                            className="accent-[#3be8ff] cursor-pointer"
+                          />
+                          {value && <FiGlobe size={13} />} {label}
+                        </label>
+                      ))}
+                    </div>
+
                     <motion.button onClick={handleSave} disabled={saving || !!savedComponentId} whileTap={{ scale: 0.97 }}
                       className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                       style={{

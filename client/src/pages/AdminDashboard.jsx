@@ -12,7 +12,7 @@ import {
 } from "recharts";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { setUserData } from "../redux/userSlice";
+import { setAllComponents, setUserData } from "../redux/userSlice";
 import axios from "axios";
 import { ServerUrl } from "../App";
 import LiveComponentPreview from "../components/LiveComponentPreview";
@@ -354,6 +354,27 @@ export default function AdminDashboard() {
   const [activeView, setActiveView] = useState("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [componentSearch, setComponentSearch] = useState("");
+  const [publishingId, setPublishingId] = useState(null);
+
+  // Publish any public component (admin's own or shared by a user) to npm
+  const handlePublishFromList = async (comp) => {
+    setPublishingId(comp._id);
+    try {
+      const { data } = await axios.post(
+        `${ServerUrl}/api/component/publish`,
+        { componentId: comp._id },
+        { withCredentials: true }
+      );
+      if (data.npmPublished) {
+        dispatch(setAllComponents(allcomponents.map((c) => (c._id === comp._id ? { ...c, npmPackage: "sai-ui-comps" } : c))));
+      }
+      alert(data.message);
+    } catch (err) {
+      alert(err.response?.data?.message || "Publish failed");
+    } finally {
+      setPublishingId(null);
+    }
+  };
 
   // Close sidebar on route/view change
   const handleNavClick = (id) => {
@@ -722,6 +743,9 @@ export default function AdminDashboard() {
                           </div>
                           <div className="min-w-0">
                             <p className="text-sm font-semibold text-white truncate">{comp.name}</p>
+                            {comp.owner?.name && (
+                              <p className="text-[11px] text-white/30 truncate">by {comp.owner.name}</p>
+                            )}
                             {/* Props tags */}
                             {comp.props?.length > 0 && (
                               <div className="flex flex-wrap gap-1 mt-1">
@@ -759,6 +783,24 @@ export default function AdminDashboard() {
                           >
                             <TbWorld size={9} /> public
                           </span>
+                          {comp.npmPackage ? (
+                            <span
+                              className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                              style={{ background: "rgba(16,185,129,0.1)", color: "#34d399", border: "1px solid rgba(16,185,129,0.3)" }}
+                            >
+                              <TbPackage size={9} /> on npm
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => handlePublishFromList(comp)}
+                              disabled={!!publishingId}
+                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border-none disabled:opacity-40 disabled:cursor-not-allowed"
+                              style={{ background: "linear-gradient(135deg, #06b6d4 0%, #0891b2 100%)", color: "#fff" }}
+                            >
+                              <TbUpload size={11} />
+                              {publishingId === comp._id ? "Publishing..." : "Publish to npm"}
+                            </button>
+                          )}
                         </div>
                       </motion.div>
                     ))}
