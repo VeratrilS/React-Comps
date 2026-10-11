@@ -1,9 +1,19 @@
 import axios from "axios";
+import { askGemini } from "./gemini.js";
 
 export const askAI = async (messages) => {
   try {
     if (!messages || !Array.isArray(messages) || messages.length === 0) {
       throw new Error("Messages array is empty.");
+    }
+
+    // Gemini (free tier) is the primary model; OpenRouter is the fallback
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        return await askGemini(messages);
+      } catch (error) {
+        console.error("Gemini failed, falling back to OpenRouter:", error.message);
+      }
     }
 
     const response = await axios.post(

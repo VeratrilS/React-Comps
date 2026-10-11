@@ -15,28 +15,28 @@ import axios from "axios";
 import { ServerUrl } from "../App";
 
 const features = [
-  { icon: TbLayout,      title: "Prebuilt UI Components", text: "Install React-Comps and use ready-made, production-grade components instantly." },
-  { icon: HiSparkles,    title: "AI Component Generator", text: "Describe your UI in plain English and generate React components in seconds." },
-  { icon: TbAdjustments, title: "Customizable Props",     text: "Modify component props and preview changes in real-time without rebuilding." },
-  { icon: TbCode,        title: "Clean JSX Code",         text: "Copy production-ready JSX directly into your project — zero boilerplate." },
-  { icon: TbBrandNpm,    title: "NPM Library",            text: "Import React-Comps components with a simple npm install command." },
-  { icon: TbPlayerPlay,  title: "Preview Ready",           text: "Instantly review and customize AI-generated components before exporting your code." },
+  { icon: TbLayout, title: "Prebuilt UI Components", text: "Install React-Comps and use ready-made, production-grade components instantly." },
+  { icon: HiSparkles, title: "AI Component Generator", text: "Describe your UI in plain English and generate React components in seconds." },
+  { icon: TbAdjustments, title: "Customizable Props", text: "Modify component props and preview changes in real-time without rebuilding." },
+  { icon: TbCode, title: "Clean JSX Code", text: "Copy production-ready JSX directly into your project — zero boilerplate." },
+  { icon: TbBrandNpm, title: "NPM Library", text: "Import React-Comps components with a simple npm install command." },
+  { icon: TbPlayerPlay, title: "Preview Ready", text: "Instantly review and customize AI-generated components before exporting your code." },
 ];
 
 const steps = [
-  { n:"01", title:"Install Library",  text:"npm install sai-ui-comps to access all prebuilt UI components." },
-  { n:"02", title:"Use Components",   text:"Import and customize with props for any design requirement." },
-  { n:"03", title:"Generate with AI", text:"Describe your UI and let AI build the component for you." },
-  { n:"04", title:"Copy & Use",       text:"Paste the clean JSX code straight into your project." },
+  { n: "01", title: "Install Library", text: "npm install sai-ui-comps to access all prebuilt UI components." },
+  { n: "02", title: "Use Components", text: "Import and customize with props for any design requirement." },
+  { n: "03", title: "Generate with AI", text: "Describe your UI and let AI build the component for you." },
+  { n: "04", title: "Copy & Use", text: "Paste the clean JSX code straight into your project." },
 ];
 
-export default function Home() {
-  const [showAuth, setShowAuth]       = useState(false);
-  const [copied, setCopied]           = useState(false);
-  const [menuOpen, setMenuOpen]       = useState(false);
+export default function Home() { // React Arrow Function Component with Export
+  const [showAuth, setShowAuth] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef(null);
-  const { userData } = useSelector((state) => state.user);
+  const { userData } = useSelector((state) => state.user); // using userSlice 
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
@@ -55,12 +55,12 @@ export default function Home() {
       }
     }
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick); // when components and not in use 
   }, []);
 
   const handleCopy = () => {
     navigator.clipboard.writeText("npm install sai-ui-comps");
-    setCopied(true);
+    setCopied(true); // making tick and copy symbol
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -68,13 +68,13 @@ export default function Home() {
     if (userData) {
       navigate("/generate");
     } else {
-      setShowAuth(true);
+      setShowAuth(true); // shows auth.jsx component
     }
   };
 
   const handleLogout = async () => {
     try {
-      await axios.get(ServerUrl + "/api/auth/logout", { withCredentials: true });
+      await axios.get(ServerUrl + "/api/auth/logout", { withCredentials: true }); // clear the cookies!
       dispatch(setUserData(null));
       dispatch(setAllComponents(null))
       dispatch(setAllUsers(null))
@@ -97,7 +97,7 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-[#030b0d] text-white overflow-x-hidden" style={{ fontFamily:"'DM Sans',sans-serif" }}>
+    <div className="min-h-screen bg-[#030b0d] text-white overflow-x-clip" style={{ fontFamily: "'DM Sans',sans-serif" }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Syne:wght@600;700;800&display=swap');`}</style>
 
       {/* BG */}
@@ -108,17 +108,19 @@ export default function Home() {
       <nav className="sticky top-0 z-40 flex items-center justify-between px-4 sm:px-8 lg:px-10 py-4 border-b border-white/[0.05] bg-[#030b0d]/85 backdrop-blur-md">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#3be8ff] to-[#0ab5d4] flex items-center justify-center shadow-[0_0_14px_rgba(59,232,255,0.4)]">
-            <SiValorant size={15} color="#051c20" />
+            <TbComponents size={15} color="#051c20" />
           </div>
-          <span className="text-lg font-bold tracking-tight" style={{ fontFamily:"'Syne',sans-serif" }}>React-Comps</span>
+          <span className="text-lg font-bold tracking-tight" style={{ fontFamily: "'Syne',sans-serif" }}>React-Comps</span>
         </div>
 
         <div className="hidden md:flex items-center gap-6 lg:gap-8 text-sm text-white/50">
-        
-          <a onClick={()=>navigate("/component")} className="hover:text-white transition-colors duration-200">Components</a>
+          {/* because of this all these things < mid devices are hidden */}
+
+          <a onClick={() => navigate("/component")} className="hover:text-white transition-colors duration-200 cursor-pointer">Components</a>
 
           {userData ? (
             <div className="relative" ref={profileRef}>
+              {/* this is ptr to profile-div */}
               <motion.button
                 whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
                 onClick={() => setProfileOpen(v => !v)}
@@ -165,7 +167,7 @@ export default function Home() {
               </AnimatePresence>
             </div>
           ) : (
-            <motion.button whileHover={{ scale:1.03 }} whileTap={{ scale:0.97 }}
+            <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
               onClick={() => setShowAuth(true)} // shows the login auth 
               className="flex items-center gap-2 bg-[#3be8ff] text-[#030b0d] px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer border-none shadow-[0_0_20px_rgba(59,232,255,0.25)] hover:shadow-[0_0_30px_rgba(59,232,255,0.4)] transition-shadow"
             >
@@ -175,8 +177,8 @@ export default function Home() {
         </div>
 
         <button onClick={() => setMenuOpen(v => !v)}
-          className="md:hidden text-white/60 hover:text-white transition-colors bg-transparent border-none cursor-pointer" 
-          // it is hidden in bigger devices!
+          className="md:hidden text-white/60 hover:text-white transition-colors bg-transparent border-none cursor-pointer"
+        // it is hidden in bigger devices!
         >
           {menuOpen ? <TbX size={22} /> : <TbMenu2 size={22} />}
         </button>
@@ -186,12 +188,12 @@ export default function Home() {
       <AnimatePresence>
         {menuOpen && (
           <motion.div
-            initial={{ opacity:0, y:-10 }} animate={{ opacity:1, y:0 }} exit={{ opacity:0, y:-10 }}
-            transition={{ duration:0.25 }}
+            initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.25 }}
             className="md:hidden sticky top-[65px] z-30 bg-[#030b0d]/95 backdrop-blur-md border-b border-white/[0.05] px-4 py-4 flex flex-col gap-3"
           >
-         
-            <a onClick={()=>navigate("/component")} className="text-sm text-white/60 hover:text-white transition-colors py-1">Components</a>
+
+            <a onClick={() => navigate("/component")} className="text-sm text-white/60 hover:text-white transition-colors py-1 cursor-pointer">Components</a>
             {userData ? (
               <>
                 <div className="flex items-center gap-2.5 py-2 border-t border-white/[0.07]">
@@ -225,7 +227,7 @@ export default function Home() {
       </AnimatePresence>
 
       {/* ── HERO ── */}
-      <section className="relative max-w-5xl mx-auto px-4 sm:px-6 pt-16 sm:pt-24 pb-12 sm:pb-20 text-center">
+      <section className="relative max-w-5xl mx-auto px-4 sm:px-6 pt-16 sm:pt-24 pb-12 sm:mb-20 text-center">
         <motion.div {...fadeUp(0.05)}
           className="inline-flex items-center gap-2 text-[10px] font-semibold tracking-[2.5px] uppercase text-[#3be8ff]/70 border border-[#3be8ff]/20 bg-[#3be8ff]/[0.05] rounded-full px-4 py-1.5 mb-6 sm:mb-7"
         >
@@ -234,8 +236,8 @@ export default function Home() {
         </motion.div>
 
         <motion.h1 {...fadeUp(0.12)}
-          className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight mb-5 sm:mb-6"
-          style={{ fontFamily:"'Syne',sans-serif" }}
+          className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight mb-5 sm:mb-10"
+          style={{ fontFamily: "'Syne',sans-serif" }}
         >
           Build React UI<br />
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#3be8ff] to-[#0ab5d4]">Faster with AI</span>
@@ -249,8 +251,8 @@ export default function Home() {
         </motion.p>
 
         {/* copy logic with line */}
-        <motion.div {...fadeUp(0.27)} className="flex justify-center mb-7 sm:mb-8 px-2">
-          <div className="flex items-center gap-2 sm:gap-3 bg-white/[0.04] border border-white/10 rounded-xl px-4 sm:px-5 py-3 text-xs sm:text-sm font-mono w-full max-w-xs sm:max-w-fit">
+        <motion.div {...fadeUp(0.27)} className="flex justify-center mb-7 sm:mb-8 px-10">
+          <div className="flex gap-2 sm:gap-3 bg-white/[0.04] border border-white/10 rounded-xl px-4 sm:px-5 py-3 text-xs sm:text-sm font-mono w-full max-w-xs sm:max-w-fit">
             <span className="text-[#3be8ff]/60">$</span>
             <span className="text-white/80 truncate">npm install sai-ui-comps</span>
             <button onClick={handleCopy}
@@ -261,13 +263,13 @@ export default function Home() {
           </div>
         </motion.div>
 
-        <motion.div {...fadeUp(0.33)} className="flex flex-col sm:flex-row justify-center gap-3 px-4 sm:px-0">
-          <motion.button onClick={()=>navigate("/component")} whileHover={{ y:-2 }} whileTap={{ scale:0.97 }}
+        <motion.div {...fadeUp(0.33)} className="flex flex-col sm:flex-row justify-center gap-3 px-4 sm:px-10">
+          <motion.button onClick={() => navigate("/component")} whileHover={{ y: -2 }} whileTap={{ scale: 0.97 }}
             className="flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 bg-white text-[#030b0d] rounded-xl font-semibold text-sm cursor-pointer border-none shadow-[0_4px_24px_rgba(255,255,255,0.1)] hover:shadow-[0_6px_32px_rgba(255,255,255,0.18)] transition-shadow w-full sm:w-auto"
           >
             Get Started <TbArrowRight size={15} />
           </motion.button>
-          <motion.button whileHover={{ y:-2 }} whileTap={{ scale:0.97 }}
+          <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.97 }}
             onClick={handleGenerateClick}
             className="flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 border border-white/15 rounded-xl text-sm text-white/70 hover:text-white hover:border-white/25 transition-all cursor-pointer bg-transparent w-full sm:w-auto"
           >
@@ -277,7 +279,7 @@ export default function Home() {
 
         {/* Code preview */}
         <motion.div
-          initial={{ opacity:0, y:30 }} animate={{ opacity:1, y:0 }} transition={{ delay:0.5, duration:0.7 }}
+          initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.7 }}
           className="mt-12 sm:mt-16 mx-auto max-w-2xl bg-[#0a1a1e]/80 border border-white/[0.07] rounded-2xl p-4 sm:p-5 text-left shadow-[0_30px_60px_rgba(0,0,0,0.4)] backdrop-blur-sm overflow-x-auto"
         >
           <div className="flex items-center gap-1.5 mb-4">
@@ -302,14 +304,14 @@ export default function Home() {
 
       {/* ── FEATURES ── */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
-        <motion.div initial={{ opacity:0, y:16 }} whileInView={{ opacity:1, y:0 }} viewport={{ once:true }} transition={{ duration:0.55 }} className="text-center mb-10 sm:mb-14">
+        <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.55 }} className="text-center mb-10 sm:mb-14">
           <p className="text-[10px] font-semibold tracking-[3px] uppercase text-[#3be8ff]/60 mb-3">What's inside</p>
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight" style={{ fontFamily:"'Syne',sans-serif" }}>Everything you need</h2>
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight" style={{ fontFamily: "'Syne',sans-serif" }}>Everything you need</h2>
         </motion.div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {features.map(({ icon:Icon, title, text }, i) => (
+          {features.map(({ icon: Icon, title, text }, i) => (
             <motion.div key={i}
-              initial={{ opacity:0, y:20 }} whileInView={{ opacity:1, y:0 }} viewport={{ once:true }} transition={{ delay: i * 0.07, duration:0.5 }}
+              initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.07, duration: 0.5 }}
               className="group p-5 sm:p-6 rounded-2xl border border-white/[0.07] bg-white/[0.02] hover:bg-[#3be8ff]/[0.04] hover:border-[#3be8ff]/20 transition-all duration-300"
             >
               <div className="w-10 h-10 rounded-xl bg-[#3be8ff]/[0.08] border border-[#3be8ff]/15 flex items-center justify-center mb-4 group-hover:bg-[#3be8ff]/15 transition-colors">
@@ -324,15 +326,15 @@ export default function Home() {
 
       {/* ── HOW IT WORKS ── */}
       <section className="max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
-        <motion.div initial={{ opacity:0, y:16 }} whileInView={{ opacity:1, y:0 }} viewport={{ once:true }} transition={{ duration:0.55 }} className="text-center mb-12 sm:mb-16">
+        <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.55 }} className="text-center mb-12 sm:mb-16">
           <p className="text-[10px] font-semibold tracking-[3px] uppercase text-[#3be8ff]/60 mb-3">Simple process</p>
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight" style={{ fontFamily:"'Syne',sans-serif" }}>How it works</h2>
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight" style={{ fontFamily: "'Syne',sans-serif" }}>How it works</h2>
         </motion.div>
         <div className="relative grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
           <div className="hidden lg:block absolute top-8 left-[12.5%] right-[12.5%] h-px bg-gradient-to-r from-transparent via-[#3be8ff]/20 to-transparent" /> {/* a line */}
           {steps.map(({ n, title, text }, i) => (
             <motion.div key={i}
-              initial={{ opacity:0, y:20 }} whileInView={{ opacity:1, y:0 }} viewport={{ once:true }} transition={{ delay: i * 0.1, duration:0.5 }}
+              initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1, duration: 0.5 }}
               className="relative text-center group"
             >
               <div className="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-4 sm:mb-5 rounded-2xl bg-gradient-to-br from-[#0e2528] to-[#071518] border border-[#3be8ff]/20 flex flex-col items-center justify-center group-hover:border-[#3be8ff]/40 group-hover:shadow-[0_0_20px_rgba(59,232,255,0.1)] transition-all duration-300">
@@ -348,13 +350,13 @@ export default function Home() {
       {/* ── CTA BANNER ── */}
       <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-16 sm:pb-24">
         <motion.div
-          initial={{ opacity:0, y:20 }} whileInView={{ opacity:1, y:0 }} viewport={{ once:true }} transition={{ duration:0.6 }}
-          className="relative rounded-2xl sm:rounded-3xl border border-[#3be8ff]/15 bg-gradient-to-br from-[#071518] to-[#040f12] p-8 sm:p-14 text-center overflow-hidden"
+          initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6 }}
+          className="relative rounded-2xl sm:rounded-4xl border border-[#3be8ff]/15 bg-gradient-to-br from-[#071518] to-[#040f12] p-8 sm:p-14 text-center overflow-hidden"
         >
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(59,232,255,0.08)_0%,transparent_60%)] pointer-events-none" />
           <div className="relative z-10">
             <p className="text-[10px] font-semibold tracking-[3px] uppercase text-[#3be8ff]/60 mb-3 sm:mb-4">Start building</p>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 sm:mb-4" style={{ fontFamily:"'Syne',sans-serif" }}>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 sm:mb-4" style={{ fontFamily: "'Syne',sans-serif" }}>
               Ready to generate<br />your new component?
             </h2>
             {userData ? (
@@ -363,13 +365,13 @@ export default function Home() {
                   Welcome back, <span className="text-[#3be8ff]/70">{userData.name}</span>! Continue building amazing components.
                 </p>
                 <div className="flex flex-col sm:flex-row justify-center gap-3">
-                  <motion.button whileHover={{ y:-2, scale:1.02 }} whileTap={{ scale:0.98 }}
+                  <motion.button whileHover={{ y: -2, scale: 1.02 }} whileTap={{ scale: 0.98 }}
                     onClick={() => navigate("/generate")}
                     className="flex items-center justify-center gap-2 bg-[#3be8ff] text-[#030b0d] px-7 py-3.5 rounded-xl font-semibold text-sm cursor-pointer border-none shadow-[0_0_30px_rgba(59,232,255,0.3)] hover:shadow-[0_0_40px_rgba(59,232,255,0.45)] transition-shadow"
                   >
                     <HiSparkles size={15} /> Generate Component
                   </motion.button>
-                  <motion.button whileHover={{ y:-2 }} whileTap={{ scale:0.98 }}
+                  <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}
                     onClick={() => navigate("/my-components")}
                     className="flex items-center justify-center gap-2 px-7 py-3.5 border border-white/15 rounded-xl text-sm text-white/60 hover:text-white hover:border-white/25 transition-all cursor-pointer bg-transparent"
                   >
@@ -383,13 +385,13 @@ export default function Home() {
                   Sign in with Google, get 150 free AI Credits, and start generating production-ready UI components instantly.
                 </p>
                 <div className="flex flex-col sm:flex-row justify-center gap-3">
-                  <motion.button whileHover={{ y:-2, scale:1.02 }} whileTap={{ scale:0.98 }}
+                  <motion.button whileHover={{ y: -2, scale: 1.02 }} whileTap={{ scale: 0.98 }}
                     onClick={() => setShowAuth(true)}
                     className="flex items-center justify-center gap-2 bg-[#3be8ff] text-[#030b0d] px-7 py-3.5 rounded-xl font-semibold text-sm cursor-pointer border-none shadow-[0_0_30px_rgba(59,232,255,0.3)] hover:shadow-[0_0_40px_rgba(59,232,255,0.45)] transition-shadow"
                   >
                     <HiSparkles size={15} /> Get Started Free
                   </motion.button>
-                 
+
                 </div>
               </>
             )}
@@ -402,15 +404,15 @@ export default function Home() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-0">
           <div className="flex items-center gap-2.5">
             <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-[#3be8ff] to-[#0ab5d4] flex items-center justify-center">
-              <SiValorant size={11} color="#051c20" />
+              <TbComponents size={11} color="#051c20" />
             </div>
             <span className="text-sm font-semibold text-white/60">React-Comps</span>
           </div>
           <div className="flex flex-wrap justify-center gap-4 sm:gap-5 text-xs text-white/30">
-         
-              <a onClick={()=>navigate("/component")}  className="hover:text-white/60 transition-colors">Components</a>
-            
-            <a className="hover:text-white/60 transition-colors">sairaghava1318@gmail.com</a>
+
+            <a onClick={() => navigate("/component")} className="hover:text-white/60 transition-colors cursor-pointer">Components</a>
+
+            <a href="mailto:[sairaghava1318]" className="hover:text-white/60 transition-colors cursor-pointer ">Contact Us</a>
           </div>
           <p className="text-xs text-white/25 order-last sm:order-none">© {new Date().getFullYear()} React-Comps. All rights reserved.</p>
         </div>

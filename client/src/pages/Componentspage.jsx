@@ -3,10 +3,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   TbCode, TbEye, TbBox, TbCopy, TbCheck,
   TbPackage, TbBrandNpm, TbChevronRight, TbSearch,
-  TbLayoutSidebarLeftExpand, TbX, TbMenu2
+  TbLayoutSidebarLeftExpand, TbX, TbMenu2,
+  TbComponents
 } from "react-icons/tb";
 import { HiSparkles } from "react-icons/hi2";
-import { SiValorant } from "react-icons/si";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import LiveComponentPreview from "../components/LiveComponentPreview";
@@ -14,7 +14,7 @@ import LiveComponentPreview from "../components/LiveComponentPreview";
 // ── Copy button ──
 function CopyBtn({ text }) {
   const [copied, setCopied] = useState(false);
-  
+
   const handle = () => {
     navigator.clipboard.writeText(text);
     setCopied(true);
@@ -51,7 +51,7 @@ function CodeBlock({ code, lang = "jsx" }) {
 
 // ── Empty / Guide state ──
 function GuidePanel() {
-  const {userData} = useSelector((state)=>state.user)
+  const { userData } = useSelector((state) => state.user)
   return (
     <div className="flex flex-col items-center justify-center h-full px-6 sm:px-8 text-center py-10 sm:py-16">
       <motion.div
@@ -64,26 +64,26 @@ function GuidePanel() {
           <TbPackage size={24} className="text-[#3be8ff]/60" />
         </div>
 
-       {userData ? (
-  <>
-    <h2 className="text-base sm:text-lg font-bold mb-2 text-white/80">
-      Select a component
-    </h2>
-    <p className="text-white/35 text-xs sm:text-sm mb-8 sm:mb-10 max-w-sm mx-auto leading-relaxed">
-      Click any component from the sidebar to see its preview, code, and usage guide.
-    </p>
-  </>
-) : (
-  <>
-    
-    <h2 className="text-base sm:text-lg font-bold mb-2 text-white/80">
-      Sign in to explore components
-    </h2>
-    <p className="text-white/35 text-xs sm:text-sm mb-8 sm:mb-10 max-w-sm mx-auto leading-relaxed">
-      Sign in first to browse prebuilt components, previews, and usage guides.
-    </p>
-  </>
-)}
+        {userData ? (
+          <>
+            <h2 className="text-base sm:text-lg font-bold mb-2 text-white/80">
+              Select a component
+            </h2>
+            <p className="text-white/35 text-xs sm:text-sm mb-8 sm:mb-10 max-w-sm mx-auto leading-relaxed">
+              Click any component from the sidebar to see its preview, code, and usage guide.
+            </p>
+          </>
+        ) : (
+          <>
+
+            <h2 className="text-base sm:text-lg font-bold mb-2 text-white/80">
+              Sign in to explore components
+            </h2>
+            <p className="text-white/35 text-xs sm:text-sm mb-8 sm:mb-10 max-w-sm mx-auto leading-relaxed">
+              Sign in first to browse prebuilt components, previews, and usage guides.
+            </p>
+          </>
+        )}
 
         <div className="w-full max-w-md mx-auto text-left space-y-4 mb-8">
           <p className="text-[10px] font-bold tracking-[3px] uppercase text-[#3be8ff]/50 mb-4">
@@ -128,11 +128,10 @@ function DetailPanel({ component, onBack }) {
   const [activeTab, setActiveTab] = useState("preview");
 
   const importCode = `import { ${component.name} } from "sai-ui-comps";`;
-  const usageCode = `import { ${component.name} } from "sai-ui-comps";\n\nexport default function App() {\n  return (\n    <div>\n      <${component.name}${
-    component.props?.length
+  const usageCode = `import { ${component.name} } from "sai-ui-comps";\n\nexport default function App() {\n  return (\n    <div>\n      <${component.name}${component.props?.length
       ? `\n        ${component.props.map((p) => `${p}={/* value */}`).join("\n        ")}`
       : ""
-  } />\n    </div>\n  );\n}`;
+    } />\n    </div>\n  );\n}`;
 
   return (
     <motion.div
@@ -326,9 +325,10 @@ export default function ComponentsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Close drawer on resize to desktop
-  useEffect(() => {
+  useEffect(() => { // when inner width >= 640 we dont need drawer
     const handleResize = () => {
       if (window.innerWidth >= 640) setDrawerOpen(false);
+      // else setDrawerOpen(true);
     };
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
@@ -337,7 +337,7 @@ export default function ComponentsPage() {
   // Prevent body scroll when drawer is open
   useEffect(() => {
     if (drawerOpen) {
-      document.body.style.overflow = "hidden";
+      document.body.style.overflow = "hidden"; // prevents the body from scrolling when drawer is open
     } else {
       document.body.style.overflow = "";
     }
@@ -368,7 +368,7 @@ export default function ComponentsPage() {
           className="flex items-center gap-2 sm:gap-2.5 bg-transparent border-none cursor-pointer"
         >
           <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-br from-[#3be8ff] to-[#0ab5d4] flex items-center justify-center shadow-[0_0_14px_rgba(59,232,255,0.35)]">
-            <SiValorant size={13} color="#051c20" />
+            <TbComponents size={13} color="#051c20" />
           </div>
           <span
             className="text-sm sm:text-base font-bold text-white"
@@ -421,7 +421,7 @@ export default function ComponentsPage() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
                 onClick={() => setDrawerOpen(false)}
-                className="sm:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
+                className="sm:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm cursor-pointer"
               />
 
               {/* Drawer panel */}
@@ -459,7 +459,8 @@ export default function ComponentsPage() {
         </AnimatePresence>
 
         {/* ── MAIN CONTENT ── */}
-        <main className="flex-1 overflow-hidden bg-[#030b0d] min-w-0">
+        {/* takes the remaining space after sidebar */}
+        <main className="flex-1 overflow-auto bg-[#030b0d] min-w-0">
           {selected ? (
             <DetailPanel
               component={selected}

@@ -7,7 +7,11 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "dev": "nodemon index.js"
+    "dev": "nodemon index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:live": "vitest run tests/live"
   },
   "dependencies": {
     "axios": "^1.13.6",
@@ -21,5 +25,10 @@
     "mongoose": "^9.2.4",
     "nodemon": "^3.1.14",
     "razorpay": "^2.9.6"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.0.3",
+    "supertest": "^7.3.1",
+    "vitest": "^5.0.3"
   }
 }

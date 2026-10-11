@@ -33,3 +33,8 @@ Thumbs.db
 # Editor folders
 .vscode/
 .idea/
+
+# Testing (kept locally, not published)
+tests/
+server/tests/
+server/vitest.config.js

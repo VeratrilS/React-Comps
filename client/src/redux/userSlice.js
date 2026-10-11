@@ -6,7 +6,8 @@ const userSlice = createSlice({
     initialState:{
         userData:null,
         allUsers:[],
-        allcomponents:[]
+        allcomponents:[],
+        authLoaded:false
     },
     reducers:{
         setUserData:(state,action)=>{
@@ -18,6 +19,9 @@ const userSlice = createSlice({
          setAllComponents:(state,action)=>{
             state.allcomponents = action.payload
         },
+         setAuthLoaded:(state,action)=>{
+            state.authLoaded = action.payload
+        },
         
     }
 })
@@ -25,4 +29,5 @@ const userSlice = createSlice({
 export const {setUserData } = userSlice.actions
 export const {setAllUsers } = userSlice.actions
 export const {setAllComponents } = userSlice.actions
+export const {setAuthLoaded } = userSlice.actions
 export default userSlice.reducer

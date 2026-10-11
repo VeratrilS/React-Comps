@@ -3,10 +3,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   TbCode, TbEye, TbBox, TbCopy, TbCheck,
   TbPackage, TbBrandNpm, TbChevronRight, TbSearch,
-  TbLayoutSidebarLeftExpand, TbX, TbMenu2
+  TbLayoutSidebarLeftExpand, TbX, TbMenu2,
+  TbComponents
 } from "react-icons/tb";
 import { HiSparkles } from "react-icons/hi2";
-import { SiValorant } from "react-icons/si";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import LiveComponentPreview from "../components/LiveComponentPreview";
@@ -67,7 +67,7 @@ function GuidePanel() {
           Click any component from the sidebar to see its preview, code, and usage guide.
         </p>
 
-       
+
         <p className="text-white/20 text-xs">
           ← Select a component from the sidebar to get started
         </p>
@@ -85,11 +85,10 @@ function DetailPanel({ component, onBack }) {
 export default function App() {
   return (
     <div>
-      <${component.name}${
-        component.props?.length
-          ? `\n        ${component.props.map((p) => `${p}={/* value */}`).join("\n        ")}`
-          : ""
-      } />
+      <${component.name}${component.props?.length
+      ? `\n        ${component.props.map((p) => `${p}={/* value */}`).join("\n        ")}`
+      : ""
+    } />
     </div>
   );
 }`;
@@ -295,7 +294,7 @@ export default function MyComponentsPage() {
     return () => { document.body.style.overflow = ""; };
   }, [drawerOpen]);
 
-  const myComponents = (allcomponents || [])
+  const myComponents = (allcomponents || []) // this is only the change lets later refactor this into simple components with this prop change!
     .filter((c) => c.visibility === "private")
     .filter((c) => c.owner?._id === userData?._id)
     .filter((c) => c.name?.toLowerCase().includes(search.toLowerCase()))
@@ -320,7 +319,7 @@ export default function MyComponentsPage() {
           className="flex items-center gap-2 sm:gap-2.5 bg-transparent border-none cursor-pointer"
         >
           <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-br from-[#3be8ff] to-[#0ab5d4] flex items-center justify-center shadow-[0_0_14px_rgba(59,232,255,0.35)]">
-            <SiValorant size={13} color="#051c20" />
+            <TbComponents size={13} color="#051c20" />
           </div>
           <span
             className="text-sm sm:text-base font-bold text-white"

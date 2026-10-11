@@ -6,12 +6,27 @@ import path from "path";
 import { execSync } from "child_process";
 import Component from "../models/components.model.js";
 
+// Component names become folder/file names and an export in the npm package,
+// so they must be PascalCase identifiers (also blocks path traversal like "../x")
+const isValidComponentName = (name) =>
+  typeof name === "string" && /^[A-Z][A-Za-z0-9]{0,49}$/.test(name);
+
+// The code must export the component under that exact name, or the library build breaks
+const exportsComponent = (name, code) =>
+  typeof code === "string" &&
+  new RegExp(`export\\s+(const|function)\\s+${name}\\b`).test(code);
 
 
 export const generateComponent = async (req,res)=>{
  try{
 
   const { prompt } = req.body
+
+  if (typeof prompt !== "string" || !prompt.trim()) {
+   return res.status(400).json({
+    message:"Prompt is required"
+   })
+  }
 
   const user = await User.findById(req.userId)
 
@@ -21,16 +36,22 @@ export const generateComponent = async (req,res)=>{
    })
   }
 
-  if(user.role === "user"){
+  if(user.role !== "admin"){
 
-   if(user.aiCredits < 50){
+   // atomic check-and-deduct so parallel requests can't spend the same credits twice
+   const updated = await User.findOneAndUpdate(
+    { _id: user._id, aiCredits: { $gte: 50 } },
+    { $inc: { aiCredits: -50 } },
+    { new: true }
+   )
+
+   if(!updated){
     return res.status(400).json({
      message:"Not enough AI credits"
     })
    }
 
-   user.aiCredits -= 50
-   await user.save()
+   user.aiCredits = updated.aiCredits
   }
 
   const messages = [
@@ -96,34 +117,51 @@ OUTPUT FORMAT:
     role: "user",
     content: prompt,
   }
-  
+
 ];
 
-  const aiResponse = await askAI(messages)
+  // refund credits if generation fails so users don't lose them
+  const refund = async () => {
+   if (user.role !== "admin") {
+    await User.updateOne({ _id: user._id }, { $inc: { aiCredits: 50 } })
+    user.aiCredits += 50
+   }
+  }
+
+  let aiResponse
+  try {
+   aiResponse = await askAI(messages)
+  } catch (error) {
+   await refund()
+   return res.status(502).json({
+    message:"AI service failed, credits refunded"
+   })
+  }
 
   let parsed;
 
-  try {
+  try{
 
     const clean = aiResponse
-      .replace(/```json/g,"")
-      .replace(/```/g,"")
+      .replaceAll("```json", "")
+      .replaceAll("```", "")
       .trim()
 
     parsed = JSON.parse(clean)
 
-  } catch (error) {
+  }catch (error) {
 
     console.log("AI RESPONSE:", aiResponse)
+    await refund()
 
     return res.status(500).json({
-      message:"AI returned invalid JSON"
+      message:"AI returned invalid JSON, credits refunded"
     })
 
   }
 
   res.json({parsed, remainingCredits:
-        user.role === "user" ? user.aiCredits : null,})
+        user.role !== "admin" ? user.aiCredits : null,})
 
  }catch(err){
   console.log(err)
@@ -133,7 +171,17 @@ OUTPUT FORMAT:
 
 export const saveComponent = async (req, res) => {
   try {
-    const { name, code, props } = req.body;
+    const { name, code, props, visibility } = req.body;
+
+    if (!name || !code) {
+      return res.status(400).json({ message: "Name and code are required" });
+    }
+
+    if (!isValidComponentName(name)) {
+      return res.status(400).json({
+        message: "Component name must be PascalCase letters/numbers, e.g. PricingCard",
+      });
+    }
 
     const user = await User.findById(req.userId);
 
@@ -141,7 +189,8 @@ export const saveComponent = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
-    // 🔴 Admin — public components mein duplicate check
+    // Duplicate check
+    // 🔴 Admin —
     if (user.role === "admin") {
       const existing = await Component.findOne({ name, visibility: "public" });
 
@@ -152,7 +201,7 @@ export const saveComponent = async (req, res) => {
       }
     }
 
-    // 🟢 Normal user — apne khud ke components mein duplicate check
+    // 🟢 Normal user — 
     if (user.role !== "admin") {
       const existing = await Component.findOne({
         name,
@@ -171,6 +220,8 @@ export const saveComponent = async (req, res) => {
       code,
       props,
       owner: req.userId,
+      // only admins can create public components; users must stay private
+      visibility: user.role === "admin" ? (visibility || "public") : "private",
     });
 
     res.json(component);
@@ -208,6 +259,12 @@ export const publishComponent = async (req, res) => {
       });
     }
 
+    if (!isValidComponentName(component.name) || !exportsComponent(component.name, component.code)) {
+      return res.status(400).json({
+        message: "This component has an invalid name or doesn't export itself, so it can't be published"
+      });
+    }
+
     const libPath = path.join(process.cwd(), "../sai-ui-comps");
 
     const componentDir = path.join(
@@ -223,74 +280,93 @@ export const publishComponent = async (req, res) => {
 
     const indexFile = path.join(libPath, "src/index.js");
 
-    // create component folder
-    if (!fs.existsSync(componentDir)) {
-      fs.mkdirSync(componentDir, { recursive: true });
+    let npmPublished = false;
+    const componentDirExisted = fs.existsSync(componentDir);
+    const originalIndex = fs.existsSync(indexFile) ? fs.readFileSync(indexFile, "utf8") : null;
+
+    // Wrap local files and build/publish in a try-catch so failure doesn't prevent DB update
+    try {
+      // create component folder
+      if (!componentDirExisted) {
+        fs.mkdirSync(componentDir, { recursive: true });
+      }
+
+      // write component code
+      fs.writeFileSync(componentFile, component.code);
+
+      // read index file if exists
+      if (fs.existsSync(indexFile)) {
+        let indexContent = fs.readFileSync(indexFile, "utf8");
+        const exportLine =
+          `export { ${component.name} } from "./components/${component.name}/${component.name}.jsx";`;
+
+        // prevent duplicate export
+        if (!indexContent.includes(exportLine)) {
+          fs.appendFileSync(indexFile, `\n${exportLine}\n`);
+        }
+      } else {
+        // create indexFile if it doesn't exist
+        fs.writeFileSync(indexFile, `export { ${component.name} } from "./components/${component.name}/${component.name}.jsx";\n`);
+      }
+
+      // -----------------------------
+      // CLEAN OLD BUILD
+      // -----------------------------
+      console.log("Cleaning old build...");
+      const distPath = path.join(libPath, "dist");
+      if (fs.existsSync(distPath)) {
+        fs.rmSync(distPath, { recursive: true, force: true });
+      }
+
+      // -----------------------------
+      // BUILD LIBRARY
+      // -----------------------------
+      console.log("Building library...");
+      try {
+        execSync("npm run build", {
+          cwd: libPath,
+          stdio: "inherit"
+        });
+      } catch (buildError) {
+        // roll back so one bad component can't break every future build
+        if (!componentDirExisted) fs.rmSync(componentDir, { recursive: true, force: true });
+        if (originalIndex !== null) fs.writeFileSync(indexFile, originalIndex);
+        throw buildError;
+      }
+
+      // -----------------------------
+      // UPDATE VERSION
+      // -----------------------------
+      console.log("Updating version...");
+      execSync("npm version patch --no-git-tag-version", {
+        cwd: libPath,
+        stdio: "inherit"
+      });
+
+      // -----------------------------
+      // PUBLISH TO NPM
+      // -----------------------------
+      console.log("Publishing to npm...");
+      execSync("npm publish --access public", {
+        cwd: libPath,
+        stdio: "inherit"
+      });
+      npmPublished = true;
+    } catch (npmError) {
+      console.warn("NPM build/publish or local file write failed (expected on Vercel):", npmError.message);
     }
-
-    // write component code
-    fs.writeFileSync(componentFile, component.code);
-
-    // read index file
-    let indexContent = fs.readFileSync(indexFile, "utf8");
-
-    const exportLine =
-      `export { ${component.name} } from "./components/${component.name}/${component.name}.jsx";`;
-
-    // prevent duplicate export
-    if (!indexContent.includes(exportLine)) {
-      fs.appendFileSync(indexFile, `\n${exportLine}\n`);
-    }
-
-    // -----------------------------
-    // CLEAN OLD BUILD
-    // -----------------------------
-    console.log("Cleaning old build...");
-
-    const distPath = path.join(libPath, "dist");
-
-    if (fs.existsSync(distPath)) {
-      fs.rmSync(distPath, { recursive: true, force: true });
-    }
-
-    // -----------------------------
-    // BUILD LIBRARY
-    // -----------------------------
-    console.log("Building library...");
-
-    execSync("npm run build", {
-      cwd: libPath,
-      stdio: "inherit"
-    });
-
-    // -----------------------------
-    // UPDATE VERSION
-    // -----------------------------
-    console.log("Updating version...");
-
-    execSync("npm version patch --no-git-tag-version", {
-      cwd: libPath,
-      stdio: "inherit"
-    });
-
-    // -----------------------------
-    // PUBLISH TO NPM
-    // -----------------------------
-    console.log("Publishing to npm...");
-
-    execSync("npm publish --access public", {
-      cwd: libPath,
-      stdio: "inherit"
-    });
 
     // update component visibility
     component.visibility = "public";
-    component.npmPackage = "sai-ui-comps";
+    if (npmPublished) component.npmPackage = "sai-ui-comps";
 
     await component.save();
 
     res.json({
-      message: "Component published successfully"
+      npmPublished,
+      message: npmPublished
+        ? "Published to npm successfully!"
+        : "Component is now public in the library. npm publish was skipped (it only runs from a local server logged in to npm)."
     });
 
   } catch (error) {
@@ -307,7 +383,14 @@ export const publishComponent = async (req, res) => {
 
 export const getAllComponents = async (req, res) => {
   try {
-    const components = await Component.find()
+    const user = await User.findById(req.userId);
+
+    // admins see everything; users see public components plus their own
+    const filter = user?.role === "admin"
+      ? {}
+      : { $or: [{ visibility: "public" }, { owner: req.userId }] };
+
+    const components = await Component.find(filter)
       .populate("owner", "name email")
       .sort({ createdAt: -1 });
 

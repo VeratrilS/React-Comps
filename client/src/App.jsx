@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import axios from 'axios';
 import { useDispatch, useSelector } from 'react-redux';
 
@@ -13,6 +13,7 @@ import MyComponentsPage from './pages/MyComponentsPage';
 import {
   setAllComponents,
   setAllUsers,
+  setAuthLoaded,
   setUserData
 } from './redux/userSlice';
 
@@ -37,6 +38,7 @@ function App() {
         dispatch(setUserData(null)); // guest user
       } finally {
         setAuthChecked(true);
+        dispatch(setAuthLoaded(true));
       }
     };
 
@@ -49,17 +51,18 @@ function App() {
 
     const fetchExtraData = async () => {
       try {
-        const [usersRes, componentsRes] = await Promise.all([
-          axios.get(`${ServerUrl}/api/user/all-users`, {
-            withCredentials: true
-          }),
-          axios.get(`${ServerUrl}/api/component/all-components`, {
-            withCredentials: true
-          })
-        ]);
-
-        dispatch(setAllUsers(usersRes.data));
+        const componentsRes = await axios.get(`${ServerUrl}/api/component/all-components`, {
+          withCredentials: true
+        });
         dispatch(setAllComponents(componentsRes.data));
+
+        // user list is admin-only on the server
+        if (userData.role === "admin") {
+          const usersRes = await axios.get(`${ServerUrl}/api/user/all-users`, {
+            withCredentials: true
+          });
+          dispatch(setAllUsers(usersRes.data));
+        }
 
       } catch (error) {
         console.error("Extra API Error:", error);
@@ -86,6 +89,8 @@ function App() {
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/component" element={<ComponentsPage />} />
         <Route path="/my-components" element={<MyComponentsPage />} />
+        {/* unknown URLs go home instead of showing a blank page */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>
   );

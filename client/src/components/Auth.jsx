@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FcGoogle } from "react-icons/fc";
 import { HiSparkles } from "react-icons/hi2";
-import { TbCopy, TbSettings, TbDownload, TbLogin2, TbX } from "react-icons/tb";
+import { TbCopy, TbSettings, TbDownload, TbLogin2, TbX, TbComponents } from "react-icons/tb";
 import { SiValorant } from "react-icons/si";
 import { auth, provider } from "../utils/firebase";
 import { signInWithPopup } from "firebase/auth";
@@ -12,11 +12,11 @@ import { useDispatch } from "react-redux";
 import { setUserData } from "../redux/userSlice";
 
 const steps = [
-  { icon: TbLogin2,   title: "Login with Google",   desc: "Secure OAuth to unlock all AI tools instantly." },
-  { icon: HiSparkles, title: "Get 150 AI Credits",      desc: "Free credits to generate premium UI components." },
-  { icon: TbSettings, title: "Customize Props",     desc: "Fine-tune and preview every change live." },
-  { icon: TbCopy,     title: "Generate Components", desc: "AI builds production-ready JSX components." },
-  { icon: TbDownload, title: "Copy or Save",        desc: "Export clean code straight into your project." },
+  { icon: TbLogin2, title: "Login with Google", desc: "Secure OAuth to unlock all AI tools instantly." },
+  { icon: HiSparkles, title: "Get 150 AI Credits", desc: "Free credits to generate premium UI components." },
+  { icon: TbSettings, title: "Customize Props", desc: "Fine-tune and preview every change live." },
+  { icon: TbCopy, title: "Generate Components", desc: "AI builds production-ready JSX components." },
+  { icon: TbDownload, title: "Copy or Save", desc: "Export clean code straight into your project." },
 ];
 
 function Auth({ onClose }) {
@@ -24,29 +24,25 @@ function Auth({ onClose }) {
   const dispatch = useDispatch()
 
   useEffect(() => {
-    const id = setInterval(() => setActive(s => (s + 1) % steps.length), 2400);
-    return () => clearInterval(id);
+    const id = setInterval(() => setActive(s => (s + 1) % steps.length), 2000);
+    return () => clearInterval(id); // clears when comps is no longer used!
   }, []);
 
 
-   const handleGoogleLogin = async () => {
-     try {
-        const response = await signInWithPopup(auth , provider)
-        let User = response.user
-        let name = User.displayName
-        let email = User.email
-        const result = await axios.post(ServerUrl+ "/api/auth/googlesignup" , {name , email}, {withCredentials:true})
-        dispatch(setUserData(result.data))
-        onClose()
-      
-        
-        
+  const handleGoogleLogin = async () => {
+    try {
+      const response = await signInWithPopup(auth, provider)
+      // send the Firebase ID token so the server can verify the Google identity
+      const idToken = await response.user.getIdToken()
+      const result = await axios.post(ServerUrl + "/api/auth/googlesignup", { idToken }, { withCredentials: true })
+      dispatch(setUserData(result.data))
+      onClose()
     } catch (error) {
-dispatch(setUserData(null))
-        console.log(error)
+      dispatch(setUserData(null))
+      console.log(error)
     }
-  
-    
+
+
   };
 
   return (
@@ -55,7 +51,9 @@ dispatch(setUserData(null))
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       className="fixed inset-0 flex items-center justify-center bg-black/70 backdrop-blur-sm z-50 p-4"
+      // full-screen modal backdrop that centers its child element.
       onClick={(e) => e.target === e.currentTarget && onClose()}
+    // so clicking where the onclick is closes the modal!
     >
       <motion.div
         initial={{ opacity: 0, y: 28, scale: 0.95 }}
@@ -79,18 +77,19 @@ dispatch(setUserData(null))
           {/* Logo */}
           <motion.div
             initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}
-            className="flex items-center gap-3 mb-7 sm:mb-9"
+            className="flex items-center gap-3 mb-7 sm:mb-9" // vertical centering
           >
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#3be8ff] to-[#0ab5d4] flex items-center justify-center shadow-[0_0_18px_rgba(59,232,255,0.35)]">
-              <SiValorant size={17} color="#051c20" />
+              <TbComponents size={17} color="#051c20" />
             </div>
-            <span className="text-xl font-bold text-[#e8f8fa] tracking-tight" style={{ fontFamily:"'Syne',sans-serif" }}>React-Comps</span>
+            <span className="text-xl font-bold text-[#e8f8fa] tracking-tight" style={{ fontFamily: "'Syne',sans-serif" }}>React-Comps</span>
           </motion.div>
 
           <p className="text-[10px] font-semibold tracking-[3px] text-[#3be8ff] uppercase mb-4 sm:mb-5">How it works</p>
 
           {/* Steps — horizontal scroll on mobile, vertical on sm+ */}
           <div className="flex sm:flex-col gap-2 sm:gap-1 overflow-x-auto sm:overflow-x-visible pb-2 sm:pb-0 -mx-1 px-1">
+            {/* for horizonatal scrolling looking better */}
             {steps.map(({ icon: Icon, title, desc }, i) => (
               <motion.div key={i}
                 initial={{ opacity: 0, x: -18 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.07 }}
@@ -123,10 +122,10 @@ dispatch(setUserData(null))
               animate={{ y: [0, -6, 0] }} transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
               className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl mx-auto mb-5 sm:mb-6 bg-gradient-to-br from-[#3be8ff]/15 to-[#040f12] border border-[#3be8ff]/20 flex items-center justify-center"
             >
-              <SiValorant size={22} color="#3be8ff" />
+              <TbComponents size={22} color="#3be8ff" />
             </motion.div>
 
-            <h3 className="text-xl font-bold text-[#e4f6f8] tracking-tight mb-2" style={{ fontFamily:"'Syne',sans-serif" }}>
+            <h3 className="text-xl font-bold text-[#e4f6f8] tracking-tight mb-2" style={{ fontFamily: "'Syne',sans-serif" }}>
               Welcome back
             </h3>
             <p className="text-[13px] text-[#96bec8]/55 leading-relaxed mb-6 sm:mb-7">
@@ -135,7 +134,8 @@ dispatch(setUserData(null))
 
             {/* Stats */}
             <div className="flex justify-center gap-4 sm:gap-5 mb-6 sm:mb-7">
-              {[["150","Tokens"],["∞","Components"],["JSX","Ready"]].map(([v, l], i) => (
+              {/* horizontal*/}
+              {[["150", "Tokens"], ["∞", "Components"], ["JSX", "Ready"]].map(([v, l], i) => (
                 <div key={i} className="text-center">
                   <div className="text-base font-bold text-[#3be8ff]">{v}</div>
                   <div className="text-[9px] text-[#78aab4]/45 uppercase tracking-wider font-medium">{l}</div>
@@ -145,7 +145,7 @@ dispatch(setUserData(null))
 
             {/* Google button */}
             <motion.button
-            onClick={handleGoogleLogin}
+              onClick={handleGoogleLogin}
               whileHover={{ y: -2, scale: 1.02 }} whileTap={{ scale: 0.98 }}
               className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-xl bg-white text-[#0a1a1d] font-semibold text-sm cursor-pointer border-none shadow-[0_4px_20px_rgba(0,0,0,0.3)] hover:shadow-[0_12px_40px_rgba(59,232,255,0.2)] transition-shadow"
             >
@@ -154,7 +154,7 @@ dispatch(setUserData(null))
 
             <p className="text-[11px] text-[#64919b]/45 mt-4 sm:mt-5">
               No account needed for npm.{" "}
-              <span className="text-[#3be8ff]/50 border-b border-[#3be8ff]/20 cursor-pointer hover:text-[#3be8ff]/80 transition-colors">
+              <span className="text-[#3be8ff]/50 border-b border-[#3be8ff]/20 cursor-pointer hover:text-[#3be8ff]/80 transition-colors" onDoubleClick={onClose}>
                 View docs →
               </span>
             </p>

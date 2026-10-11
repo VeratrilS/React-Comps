@@ -4,9 +4,8 @@ import {
   TbUsers, TbCode, TbLogout, TbPlus, TbLayoutDashboard,
   TbPackage, TbX, TbTrash, TbDeviceFloppy, TbUpload,
   TbEye, TbCodeDots, TbLoader, TbMenu2, TbChevronLeft,
-  TbWorld, TbSearch, TbBoxOff,
+  TbWorld, TbSearch, TbBoxOff, TbComponents,
 } from "react-icons/tb";
-import { SiValorant } from "react-icons/si";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer,
@@ -41,7 +40,7 @@ function PropsInput({ props, setProps }) {
     setInput("");
   };
 
-  const removeProp = (p) => setProps(props.filter((x) => x !== p));
+  const removeProp = (p) => setProps(props.filter((x) => x !== p)); // checks prop causing re-render
 
   return (
     <div>
@@ -71,7 +70,7 @@ function PropsInput({ props, setProps }) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addProp(); }
+            if (e.key === "Enter" || e.key === ",") {e.preventDefault(); addProp(); }
           }}
           placeholder='e.g. "title", "onClick", "children"'
           className="flex-1 min-w-0 bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder-white/20 outline-none focus:border-[#a78bfa]/50 transition-colors"
@@ -85,7 +84,7 @@ function PropsInput({ props, setProps }) {
         </button>
       </div>
       <p className="text-[10px] text-white/20 mt-1.5">
-        Press <kbd className="px-1 py-0.5 rounded bg-white/5 text-white/40 text-[9px]">Enter</kbd> or comma to add a prop
+        Press <div className="inline px-1 py-0.5 rounded bg-white/5 text-white/40 text-[9px]">Enter</div> or comma to add a prop
       </p>
     </div>
   );
@@ -93,15 +92,15 @@ function PropsInput({ props, setProps }) {
 
 // ── ADD COMPONENT FORM ───────────────────────────────────────────────────────
 function AddComponentForm({ onSaved }) {
-  const [name, setName]             = useState("");
-  const [props, setProps]           = useState([]);
-  const [code, setCode]             = useState("");
-  const [codeTab, setCodeTab]       = useState("code");
-  const [saving, setSaving]         = useState(false);
+  const [name, setName] = useState("");
+  const [props, setProps] = useState([]);
+  const [code, setCode] = useState("");
+  const [codeTab, setCodeTab] = useState("code");
+  const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [savedId, setSavedId]       = useState(null);
+  const [savedId, setSavedId] = useState(null);
   const [isPublished, setIsPublished] = useState(false);
-  const [toast, setToast]           = useState(null);
+  const [toast, setToast] = useState(null);
 
   const showToast = (msg, type = "info") => {
     setToast({ msg, type });
@@ -134,13 +133,13 @@ function AddComponentForm({ onSaved }) {
     if (!savedId) return;
     setPublishing(true);
     try {
-      await axios.post(
+      const { data } = await axios.post(
         `${ServerUrl}/api/component/publish`,
         { componentId: savedId },
         { withCredentials: true }
       );
       setIsPublished(true);
-      showToast("Published to npm successfully!", "success");
+      showToast(data.message, data.npmPublished ? "success" : "info");
     } catch (err) {
       showToast(err.response?.data?.message || "Publish failed", "error");
     } finally {
@@ -339,9 +338,18 @@ function AddComponentForm({ onSaved }) {
 
 // ── MAIN COMPONENT ───────────────────────────────────────────────────────────
 export default function AdminDashboard() {
-  const { userData, allUsers, allcomponents } = useSelector((s) => s.user);
+  const { userData, allUsers, allcomponents, authLoaded } = useSelector((s) => s.user);
   const dispatch = useDispatch();
   const navigate = useNavigate();
+
+  // wait for the real /currentuser response instead of guessing with a timer
+  const authChecked = authLoaded;
+
+  useEffect(() => {
+    if (authChecked && userData?.role !== "admin") {
+      navigate("/");
+    }
+  }, [authChecked, userData, navigate]);
 
   const [activeView, setActiveView] = useState("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -363,7 +371,7 @@ export default function AdminDashboard() {
       }
     };
     document.addEventListener("mousedown", handler);
-    document.addEventListener("touchstart", handler);
+    document.addEventListener("touchstart", handler); // mobile touch
     return () => {
       document.removeEventListener("mousedown", handler);
       document.removeEventListener("touchstart", handler);
@@ -376,13 +384,18 @@ export default function AdminDashboard() {
     return () => { document.body.style.overflow = ""; };
   }, [sidebarOpen]);
 
+  // redirect happens in the effect above; render nothing until auth is known
+  if (!authChecked || userData?.role !== "admin") {
+    return null;
+  }
+
   const publicComponents = allcomponents?.filter((c) => c.visibility === "public") || [];
 
   const filteredPublicComponents = componentSearch.trim()
     ? publicComponents.filter((c) =>
-        c.name?.toLowerCase().includes(componentSearch.toLowerCase()) ||
-        c.props?.some((p) => p.toLowerCase().includes(componentSearch.toLowerCase()))
-      )
+      c.name?.toLowerCase().includes(componentSearch.toLowerCase()) ||
+      c.props?.some((p) => p.toLowerCase().includes(componentSearch.toLowerCase()))
+    )
     : publicComponents;
 
   const chartData = (() => {
@@ -392,17 +405,17 @@ export default function AdminDashboard() {
       const raw = c.createdAt || c.created_at;
       if (!raw) return;
       const label = new Date(raw).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-      map[label] = (map[label] || 0) + 1;
+      map[label] = (map[label] || 0) + 1; // increments no of components!
     });
     return Object.entries(map)
       .map(([date, count]) => ({ date, components: count }))
       .sort((a, b) => new Date(a.date) - new Date(b.date))
       .slice(-12);
-  })();
+  })(); // sorting acc to new dates!
 
   const stats = [
-    { label: "Total Users",     value: allUsers?.length      || 0, icon: TbUsers, color: "#3be8ff" },
-    { label: "Components Made", value: publicComponents?.length || 0, icon: TbCode,  color: "#a78bfa" },
+    { label: "Total Users", value: allUsers?.length || 0, icon: TbUsers, color: "#3be8ff" },
+    { label: "Components Made", value: publicComponents?.length || 0, icon: TbCode, color: "#a78bfa" },
   ];
 
   const handleLogout = async () => {
@@ -416,8 +429,8 @@ export default function AdminDashboard() {
   };
 
   const navItems = [
-    { id: "dashboard", label: "Dashboard",     Icon: TbLayoutDashboard },
-    { id: "add",       label: "Add Component", Icon: TbPackage          },
+    { id: "dashboard", label: "Dashboard", Icon: TbLayoutDashboard },
+    { id: "add", label: "Add Component", Icon: TbPackage },
   ];
 
   // ── Sidebar content (shared between mobile drawer & desktop) ──
@@ -426,7 +439,7 @@ export default function AdminDashboard() {
       {/* Logo */}
       <div className="flex items-center gap-2.5 px-5 py-5 border-b border-white/[0.05]">
         <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#3be8ff] to-[#0ab5d4] flex items-center justify-center shadow-[0_0_14px_rgba(59,232,255,0.4)] flex-shrink-0">
-          <SiValorant size={15} color="#051c20" />
+          <TbComponents size={15} color="#051c20" />
         </div>
         <div>
           <span className="text-base font-bold block">React-Comps</span>
@@ -477,7 +490,7 @@ export default function AdminDashboard() {
 
   return (
     <div
-      className="min-h-screen bg-[#030b0d] text-white flex overflow-hidden"
+      className="min-h-screen bg-[#030b0d] text-white flex"
       style={{ fontFamily: "'DM Sans', sans-serif" }}
     >
       <style>{`
@@ -521,10 +534,10 @@ export default function AdminDashboard() {
       </AnimatePresence>
 
       {/* ── MAIN ── */}
-      <main className="flex-1 md:ml-60 min-h-screen overflow-y-auto">
+      <main className="flex-1 min-w-0 md:ml-60 min-h-screen">
 
         {/* Topbar */}
-        <div className="sticky top-0 z-10 px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 bg-[#030b0d]/90 backdrop-blur-md border-b border-white/[0.05] flex items-center justify-between gap-2">
+        <div className="sticky top-0 z-10 px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 bg-[#030b0d]/90 backdrop-blur-md border-b border-white/[0.05] flex items-center justify-between gap-0">
 
           {/* Left: Hamburger (mobile) + Title */}
           <div className="flex items-center gap-3 min-w-0">
@@ -554,7 +567,7 @@ export default function AdminDashboard() {
             className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-[#030b0d] bg-gradient-to-r from-[#3be8ff] to-[#0ab5d4] hover:opacity-90 transition-all shadow-[0_0_20px_rgba(59,232,255,0.2)] cursor-pointer border-none flex-shrink-0"
           >
             <TbPlus size={14} />
-            <span className="hidden xs:inline">Generate</span>
+            <span className="inline">Generate</span>
             <span className="hidden sm:inline">AI Component</span>
           </motion.button>
         </div>
@@ -620,8 +633,8 @@ export default function AdminDashboard() {
                     <AreaChart data={chartData} margin={{ top: 5, right: 5, bottom: 0, left: -25 }}>
                       <defs>
                         <linearGradient id="componentGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%"   stopColor="#a78bfa" stopOpacity={0.3} />
-                          <stop offset="100%" stopColor="#a78bfa" stopOpacity={0}   />
+                          <stop offset="0%" stopColor="#a78bfa" stopOpacity={0.3} />
+                          <stop offset="100%" stopColor="#a78bfa" stopOpacity={0} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
@@ -765,7 +778,7 @@ export default function AdminDashboard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.25 }}
             >
-              <AddComponentForm onSaved={() => {}} />
+              <AddComponentForm />
             </motion.div>
           )}
         </AnimatePresence>

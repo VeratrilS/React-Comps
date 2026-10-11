@@ -1,10 +1,6 @@
 import mongoose from "mongoose";
-
-
-
 const componentSchema = new mongoose.Schema({
   name: String,
-
   code: String,
 
   props: [String],   // customizable props
@@ -12,7 +8,7 @@ const componentSchema = new mongoose.Schema({
   owner: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "User"
-  },
+  }, // from User model!
 
   visibility: {
     type: String,
@@ -20,7 +16,7 @@ const componentSchema = new mongoose.Schema({
     default: "private"
   },
 
-  npmPackage: String
+  npmPackage: String // only for admins!
 
 }, { timestamps: true });
 

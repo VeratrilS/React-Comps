@@ -3,10 +3,16 @@ import razorpay from "../utils/razorpay.js";
 import Payment from "../models/payment.model.js";
 import User from "../models/user.model.js";
 
+// Server-side source of truth for purchasable plans (amount in INR)
+const PLANS = {
+  99: 200,
+};
+
 export const createOrder = async (req,res) => {
     try {
-        const {amount, aiCredits} = req.body;
-          if (!amount || !aiCredits) {
+        const amount = Number(req.body.amount);
+        const aiCredits = PLANS[amount];
+          if (!aiCredits) {
       return res.status(400).json({ message: "Invalid plan data" });
     }
 
@@ -50,31 +56,44 @@ export const verifyPayment = async (req,res) => {
       .update(body)
       .digest("hex");
 
-    if (expectedSignature !== razorpay_signature) {
+    // constant-time comparison so the signature can't be guessed byte by byte
+    const expected = Buffer.from(expectedSignature);
+    const received = Buffer.from(String(razorpay_signature || ""));
+    if (expected.length !== received.length || !crypto.timingSafeEqual(expected, received)) {
       return res.status(400).json({ message: "Invalid payment signature" });
     }
 
-     const payment = await Payment.findOne({
-      razorpayOrderId: razorpay_order_id,
-    });
+    // atomic "created" -> "paid" transition so two parallel verify calls can't both add credits
+    const payment = await Payment.findOneAndUpdate(
+      { razorpayOrderId: razorpay_order_id, userId: req.userId, status: "created" },
+      { status: "paid", razorpayPaymentId: razorpay_payment_id },
+      { new: true }
+    );
 
     if (!payment) {
-      return res.status(404).json({ message: "Payment not found" });
-    }
-
-    if (payment.status === "paid") {
+      const existing = await Payment.findOne({
+        razorpayOrderId: razorpay_order_id,
+        userId: req.userId,
+      });
+      if (!existing) {
+        return res.status(404).json({ message: "Payment not found" });
+      }
       return res.json({ message: "Already processed" });
     }
 
-    // Update payment record
-    payment.status = "paid";
-    payment.razorpayPaymentId = razorpay_payment_id;
-    await payment.save();
-
-    // Add credits to user
-    const updatedUser = await User.findByIdAndUpdate(payment.userId, {
-      $inc: { aiCredits: payment.aiCredits }
-    },{new:true});
+    // Add credits to user; if that fails, undo "paid" so the client can retry
+    let updatedUser;
+    try {
+      updatedUser = await User.findByIdAndUpdate(payment.userId, {
+        $inc: { aiCredits: payment.aiCredits }
+      },{new:true});
+    } catch (error) {
+      await Payment.findOneAndUpdate(
+        { razorpayOrderId: razorpay_order_id, userId: req.userId, status: "paid" },
+        { status: "created" }
+      );
+      throw error;
+    }
 
     res.json({
       success: true,

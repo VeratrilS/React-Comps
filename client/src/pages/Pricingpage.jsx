@@ -64,7 +64,7 @@ export default function PricingPage() {
       amount: result.data.amount,
       currency: "INR",
       name: "React-Comps",
-      description: `${plan.name} - ${plan.credits} Credits`,
+      description: `${plan.name} - ${plan.aiCredits} Credits`,
       order_id: result.data.id,
 
       handler:async function (response) {
@@ -83,10 +83,13 @@ export default function PricingPage() {
 
       const rzp = new window.Razorpay(options)
       rzp.open()
-
-      setLoadingPlan(null);
     } catch (error) {
      console.log(error)
+     if (error.response?.status === 401) {
+       alert("Please sign in to buy credits.")
+     } else {
+       alert(error.response?.data?.message || "Payment failed. Please try again.")
+     }
      
     }
   }
@@ -180,7 +183,7 @@ export default function PricingPage() {
                     color: plan.highlight ? "#818cf8" : "rgba(255,255,255,0.4)",
                     border: plan.highlight ? "1px solid rgba(99,102,241,0.3)" : "1px solid rgba(255,255,255,0.08)",
                   }}>
-                  {plan.tag}
+                  {plan.tag} {/* this is start */}
                 </span>
                 {plan.disabled && (
                   <FiLock size={13} className="text-white/20" />
@@ -210,7 +213,7 @@ export default function PricingPage() {
                   </div>
                 )}
                 {/* Credits badge */}
-                <div className="inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-lg"
+                <div className="inline-flex items-center gap-1.5 mt-4 px-2.5 py-1 rounded-lg"
                   style={{
                     background: plan.highlight ? "rgba(6,182,212,0.1)" : "rgba(255,255,255,0.05)",
                     border: plan.highlight ? "1px solid rgba(6,182,212,0.2)" : "1px solid rgba(255,255,255,0.07)",

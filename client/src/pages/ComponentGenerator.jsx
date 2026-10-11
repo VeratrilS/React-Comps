@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import axios from "axios";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -29,6 +29,7 @@ const Toast = ({ message, type, onClose }) => (
     <span className="text-sm font-medium">{message}</span>
     <button onClick={onClose} className="ml-auto text-white/60 hover:text-white text-xs">✕</button>
   </motion.div>
+  // this is side-popup type notification
 );
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
@@ -43,13 +44,22 @@ export default function ComponentGenerator() {
   const [savedComponentId, setSavedComponentId] = useState(null);
   const [isPublished, setIsPublished]         = useState(false);
 
-  const { userData } = useSelector((state) => state.user);
-  const userRole     = userData.role;
-  const aiCredits    = userData.aiCredits ?? 0;
-  const lowCredits   = userRole === "user" && aiCredits < 50;
+  const { userData, authLoaded } = useSelector((state) => state.user); // from userSlice redux
+  const userRole     = userData?.role;
+  const aiCredits    = userData?.aiCredits ?? 0;
+  const lowCredits   = userRole === "user" && aiCredits < 50; // set low credits!
 
   const navigate = useNavigate();
-  const dispatch = useDispatch()
+  const dispatch = useDispatch();
+
+  // wait for the real /currentuser response instead of guessing with a timer
+  const authChecked = authLoaded;
+
+  useEffect(() => {
+    if (authChecked && !userData) {
+      navigate("/");
+    }
+  }, [authChecked, userData, navigate]);
 
   const showToast = (message, type = "info") => {
     setToast({ message, type });
@@ -119,13 +129,13 @@ export default function ComponentGenerator() {
     if (!savedComponentId) return;
     setPublishing(true);
     try {
-      await axios.post(
+      const { data } = await axios.post(
         `${ServerUrl}/api/component/publish`,
         { componentId: savedComponentId },
         { withCredentials: true }
       );
       setIsPublished(true);
-      showToast("Published to npm successfully!", "success");
+      showToast(data.message, data.npmPublished ? "success" : "info");
     } catch (err) {
       showToast(err.response?.data?.message || "Publish failed", "error");
     } finally {
@@ -158,6 +168,17 @@ export default function ComponentGenerator() {
         style={{ background: "radial-gradient(circle, #06b6d4 0%, transparent 70%)", filter: "blur(60px)" }} />
 
       <div className="relative z-10 max-w-5xl mx-auto px-4 py-12">
+        
+        {/* ── Top Bar ── */}
+        <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="mb-6">
+          <button
+            onClick={handleBack}
+            className="flex items-center gap-2 text-white/40 hover:text-white transition-colors cursor-pointer bg-transparent border-none"
+          >
+            <FiArrowLeft size={18} />
+            <span className="text-sm font-medium">Back to Home</span>
+          </button>
+        </motion.div>
 
         {/* ── Header ── */}
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="text-center mb-12">
@@ -248,8 +269,8 @@ export default function ComponentGenerator() {
               onKeyDown={handleKeyDown}
               disabled={lowCredits}
               placeholder={lowCredits ? "Not enough credits to generate..." : "A glassmorphism pricing card with a toggle for monthly/annual billing..."}
-              rows={3}
-              className="w-full bg-transparent text-white placeholder-white/20 text-[15px] resize-none outline-none leading-relaxed disabled:cursor-not-allowed"
+              rows={4}
+              className="w-full bg-transparent text-white placeholder-white/20 text-[15px] resize-none outline-none leading-relaxed"
             />
           </div>
           <div className="flex items-center justify-between px-4 pb-3">
@@ -258,7 +279,7 @@ export default function ComponentGenerator() {
               onClick={handleGenerate}
               disabled={generating || !prompt.trim() || lowCredits}
               whileTap={{ scale: 0.97 }}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
               style={{
                 background: generating ? "rgba(99,102,241,0.3)" : "linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)",
                 boxShadow: generating ? "none" : "0 0 24px rgba(99,102,241,0.4)",
@@ -292,7 +313,7 @@ export default function ComponentGenerator() {
                   <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "rgba(99,102,241,0.2)" }}>
                     <FiLayers size={14} className="text-indigo-400" />
                   </div>
-                  <div>
+                  <div >
                     <p className="text-sm font-semibold text-white">{generated.name}</p>
                     <p className="text-xs text-white/30">
                       {generated.props?.length > 0 ? `Props: ${generated.props.join(", ")}` : "No props"}
@@ -303,7 +324,7 @@ export default function ComponentGenerator() {
                 <div className="flex gap-1 rounded-xl p-1" style={{ background: "rgba(0,0,0,0.3)" }}>
                   {["preview", "code"].map((tab) => (
                     <button key={tab} onClick={() => setActiveTab(tab)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all capitalize"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all capitalize cursor-pointer"
                       style={{
                         background: activeTab === tab ? "rgba(99,102,241,0.5)" : "transparent",
                         color: activeTab === tab ? "#fff" : "rgba(255,255,255,0.4)",
@@ -341,7 +362,7 @@ export default function ComponentGenerator() {
                 {userRole === "admin" && (
                   <>
                     <motion.button onClick={handleSave} disabled={saving || !!savedComponentId} whileTap={{ scale: 0.97 }}
-                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                       style={{
                         background: savedComponentId ? "rgba(16,185,129,0.1)" : "rgba(255,255,255,0.06)",
                         border: savedComponentId ? "1px solid rgba(16,185,129,0.3)" : "1px solid rgba(255,255,255,0.1)",
@@ -355,7 +376,7 @@ export default function ComponentGenerator() {
                     {savedComponentId && !isPublished && (
                       <motion.button initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }}
                         onClick={handlePublish} disabled={publishing} whileTap={{ scale: 0.97 }}
-                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-40"
+                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-40 cursor-pointer"
                         style={{
                           background: publishing ? "rgba(6,182,212,0.2)" : "linear-gradient(135deg, #06b6d4 0%, #0891b2 100%)",
                           boxShadow: publishing ? "none" : "0 0 20px rgba(6,182,212,0.3)",
@@ -396,7 +417,7 @@ export default function ComponentGenerator() {
                 {userRole === "user" && (
                   <>
                     <motion.button onClick={handleSave} disabled={saving || !!savedComponentId} whileTap={{ scale: 0.97 }}
-                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                       style={{
                         background: savedComponentId ? "rgba(16,185,129,0.1)" : "rgba(255,255,255,0.06)",
                         border: savedComponentId ? "1px solid rgba(16,185,129,0.3)" : "1px solid rgba(255,255,255,0.1)",
@@ -410,17 +431,17 @@ export default function ComponentGenerator() {
                     {savedComponentId && (
                       <motion.div initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} className="flex items-center gap-2 ml-auto flex-wrap">
                         <motion.button onClick={handleBack} whileTap={{ scale: 0.97 }}
-                          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all"
+                          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer"
                           style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.5)" }}>
                           <FiArrowLeft size={14} /> Back
                         </motion.button>
                         <motion.button onClick={handleGenerateNew} whileTap={{ scale: 0.97 }}
-                          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all"
+                          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer"
                           style={{ background: "linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)", boxShadow: "0 0 20px rgba(99,102,241,0.3)", color: "#fff" }}>
                           <FiRefreshCw size={14} /> Generate New
                         </motion.button>
                         <motion.a href="/my-components" whileTap={{ scale: 0.97 }}
-                          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all"
+                          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer"
                           style={{ background: "rgba(99,102,241,0.15)", border: "1px solid rgba(99,102,241,0.3)", color: "#818cf8" }}>
                           <FiPackage size={14} /> My Components <FiArrowRight size={13} />
                         </motion.a>
